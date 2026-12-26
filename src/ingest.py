@@ -16,7 +16,7 @@ def split_words(text, size=400, overlap=50):
 
 def add_chunk(chunks, path, fmt, location, text, cvss=None, tactic=None):
     text = text.strip()
-    if len(text) < 40:
+    if len(text) < 40 or (fmt in ("pdf", "md") and ", table " not in location and len(text.split()) < 12):
         return
     cve = re.search(r"\bCVE-\d{4}-\d{4,7}\b", text, re.I)
     score = re.search(r"\bCVSS(?:\s*v?\d\.\d)?(?:\s+base)?(?:\s+score)?\s*[:=]?\s*(\d+(?:\.\d+)?)", text, re.I)
@@ -66,6 +66,7 @@ def parse_stix(path, chunks):
         values = next((metrics[k] for k in ("cvssMetricV40", "cvssMetricV31", "cvssMetricV30", "cvssMetricV2") if metrics.get(k)), [])
         primary = next((v for v in values if v.get("type") == "Primary"), values[0] if values else {})
         score = primary.get("cvssData", {}).get("baseScore")
+        text += f"\nCVSS base score: {score}" if score is not None else ""
         phases = item.get("kill_chain_phases", [])
         tactic = phases[0].get("phase_name", "").lower() if phases else None
         add_chunk(chunks, path, "stix", f"Record {i + 1}", text, score, tactic)
