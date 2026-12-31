@@ -3,7 +3,6 @@ import json
 import re
 from collections import Counter
 from pathlib import Path
-
 import pymupdf
 import yaml
 
@@ -61,10 +60,10 @@ def parse_stix(path, chunks):
             continue
         descriptions = " ".join(d["value"] for d in item.get("descriptions", []) if d.get("lang") == "en")
         text = " ".join(str(item.get(k, "")) for k in ("id", "cveID", "name", "description", "shortDescription", "requiredAction"))
-        text += " " + descriptions
+        text += " " + " ".join([r["external_id"] for r in item.get("external_references", []) if r.get("source_name") == "mitre-attack" and r.get("external_id")] + [descriptions])
         metrics = item.get("metrics", {})
-        values = next((metrics[k] for k in ("cvssMetricV40", "cvssMetricV31", "cvssMetricV30", "cvssMetricV2") if metrics.get(k)), [])
-        primary = next((v for v in values if v.get("type") == "Primary"), values[0] if values else {})
+        values = next((metrics[k] for k in ("cvssMetricV31", "cvssMetricV40", "cvssMetricV30", "cvssMetricV2") if metrics.get(k)), [])
+        primary = next((v for v in values if v.get("source") == 'nvd@nist.gov'), next((v for v in values if v.get("type") == "Primary"), values[0] if values else {}))
         score = primary.get("cvssData", {}).get("baseScore")
         text += f"\nCVSS base score: {score}" if score is not None else ""
         phases = item.get("kill_chain_phases", [])
@@ -84,11 +83,11 @@ def parse_md(path, chunks):
     if path.suffix.lower() in (".html", ".htm"):
         from bs4 import BeautifulSoup
         soup = BeautifulSoup(text, "html.parser")
-        for tag in soup.select("script, style, nav, footer, aside"):
+        for tag in soup.select("script, style, nav, footer, aside, .xpro-post-grid-wrapper"):
             tag.decompose()
         for tag in soup.select("h1, h2, h3, h4, h5, h6"):
             tag.replace_with("\n" + "#" * int(tag.name[1]) + " " + tag.get_text(" ", strip=True) + "\n")
-        text = (soup.find("article") or soup.find("main") or soup).get_text("\n", strip=True)
+        text = (soup.select_one(".entry-content") or soup.find("article") or soup.find("main") or soup).get_text("\n", strip=True)
     headings = []
     for i, part in enumerate(re.split(r"(?m)^(#{1,6}\s+[^\n]+)\s*$", text)):
         if re.match(r"^#{1,6}\s+", part):
