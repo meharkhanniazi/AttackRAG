@@ -1,0 +1,8 @@
+.env
+.venv/
+.idea/
+__pycache__/
+*.pyc
+qdrant.exe
+storage/
+qdrant_storage/
