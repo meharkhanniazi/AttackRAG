@@ -1,3 +1,7 @@
 pymupdf
 pyyaml
 beautifulsoup4
+qdrant-client
+sentence-transformers>=5.4.0
+rank-bm25
+torch
